@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import './App.css'
 
 function App() {
@@ -6,7 +6,42 @@ function App() {
   const shapesRef = useRef([]);
   const activestrokesRef = useRef(null); 
   const isDrawing = useRef(false);
+  const wsRef = useRef(null); 
   const [activeTool, setActiveTool] = useState("pen");
+
+  function send(payload){
+    if (wsRef.current?.readyState === WebSocket.OPEN){
+      wsRef.current.send(JSON.stringify(payload)); 
+    }
+  }
+  useEffect(
+    () => {
+      const ws = wsRef.current = new WebSocket("ws://localhost:8000/ws");
+      
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data); 
+        if (msg.type === "init"){
+          shapesRef.current = msg.shapes;
+        }
+        else if (msg.type === "stroke_start" || msg.type === "add_shape"){
+        shapesRef.current.push(msg.shape)}
+        else if (msg.type === "stroke_points"){
+          for(const shape of shapesRef.current.toReversed()){
+            if (shape.id === msg.id){
+              shape.points.push(...msg.points);
+              break;
+            }
+          }
+
+        }
+        else if (msg.type === "clear"){
+          shapesRef.current = []; 
+        }
+        render();
+      }
+      return () => {ws.close();}
+    }
+  , [])
 
   function getPos(e) {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -18,6 +53,10 @@ function App() {
     const stroke = { id: crypto.randomUUID(), color: 'red', width: 5, points: [getPos(e)], tool: activeTool};
     shapesRef.current.push(stroke);
     activestrokesRef.current = stroke;
+
+    if (activeTool === "pen"){
+      send({type: "stroke_start", shape: stroke})
+    }
   }
 
   function handlePointerMove(e){
@@ -26,6 +65,7 @@ function App() {
 
     if ( tool === "pen"){
       activestrokesRef.current.points.push(getPos(e))
+      send({ type: "stroke_points", id: activestrokesRef.current.id, points: [getPos(e)] });
     }
     else if (tool === "line"){
       if (activestrokesRef.current.points.length !== 1) activestrokesRef.current.points.pop(); 
@@ -35,6 +75,9 @@ function App() {
   }
 
   function handlePointerUp(e){
+    if (activestrokesRef.current?.tool === "line"){
+      send({ type: "add_shape", shape: activestrokesRef.current });
+    }
     isDrawing.current = false; 
     activestrokesRef.current = null; 
   }
@@ -66,7 +109,7 @@ function App() {
     <>
     <canvas ref={canvasRef} width={500} height={500} className='canvas' onPointerDown={handlePointerDown}
      onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}></canvas>
-    <button onClick={() => { shapesRef.current = []; render() }}>Clear</button>
+    <button onClick={() => { shapesRef.current = [];render(); send({type: "clear"}) }}>Clear</button>
     <button onClick={() => setActiveTool("pen")}>Pen</button>
     <button onClick={() => setActiveTool("line")}>Straight Line</button>
     </>
