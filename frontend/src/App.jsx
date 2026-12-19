@@ -9,16 +9,22 @@ function App() {
   const wsRef = useRef(null); 
   const [activeTool, setActiveTool] = useState("pen");
   const [color, setColor] = useState("black");
-  const [width, setWidth] = useState(5)
+  const [width, setWidth] = useState(5); 
+  const [roomid, setRoomid] = useState(null);
+  const [inputid, setInputid] = useState('');
+  const pointsBufferRef = useRef([]); 
+  const lastSendRef = useRef(0); 
 
   function send(payload){
     if (wsRef.current?.readyState === WebSocket.OPEN){
       wsRef.current.send(JSON.stringify(payload)); 
     }
   }
+
   useEffect(
     () => {
-      const ws = wsRef.current = new WebSocket("ws://localhost:8000/ws");
+      if (!roomid) return; 
+      const ws = wsRef.current = new WebSocket(`ws://localhost:8000/ws/${roomid}`);
       
       ws.onmessage = (event) => {
         const msg = JSON.parse(event.data); 
@@ -43,7 +49,10 @@ function App() {
       }
       return () => {ws.close();}
     }
-  , [])
+  , [roomid])
+
+
+
 
   function getPos(e) {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -55,6 +64,7 @@ function App() {
     const stroke = { id: crypto.randomUUID(), color: color, width: width, points: [getPos(e)], tool: activeTool};
     shapesRef.current.push(stroke);
     activestrokesRef.current = stroke;
+    lastSendRef.current = Date.now();
 
     if (activeTool === "pen"){
       send({type: "stroke_start", shape: stroke})
@@ -66,8 +76,16 @@ function App() {
     const tool = activestrokesRef.current.tool
 
     if ( tool === "pen"){
-      activestrokesRef.current.points.push(getPos(e))
-      send({ type: "stroke_points", id: activestrokesRef.current.id, points: [getPos(e)] });
+      const pos = getPos(e);
+      activestrokesRef.current.points.push(pos)
+      pointsBufferRef.current.push(pos)
+
+      if (Date.now() - lastSendRef.current >= 30){
+        send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current });
+        pointsBufferRef.current = []; 
+        lastSendRef.current = Date.now();
+      }
+      
     }
     else if (tool === "line"){
       if (activestrokesRef.current.points.length !== 1) activestrokesRef.current.points.pop(); 
@@ -80,6 +98,9 @@ function App() {
     if (activestrokesRef.current?.tool === "line"){
       send({ type: "add_shape", shape: activestrokesRef.current });
     }
+
+    if (activestrokesRef.current?.tool === "pen" && pointsBufferRef.current.length > 0) send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current });
+    pointsBufferRef.current = []; 
     isDrawing.current = false; 
     activestrokesRef.current = null; 
   }
@@ -116,9 +137,21 @@ function App() {
     <button onClick={() => setActiveTool("line")}>Straight Line</button>
     <input type="color" onChange={(e) => setColor(e.target.value)}/>
     <input type="range" onChange={(e) => {
-      setWidth(e.target.value)
+      setWidth(e.target.value); 
     }}
-     min={0} max={10} step={0.1}/>
+     min={1} max={20} step={0.5}/>
+     <input type="text" value={inputid} onChange={(e) => setInputid(e.target.value)}/>
+    <button onClick={
+      () => {setRoomid(inputid)}
+    }>Join/Host</button>
+    <button onClick={
+      () => {
+        setRoomid(null);
+        setInputid("");
+        shapesRef.current = []; 
+        render();
+      }
+    }>Leave</button>
     </>
   )
 }

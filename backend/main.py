@@ -3,12 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
 # variables 
-active_connections: list[WebSocket] = []
-board_shapes: list[dict] = []
+rooms = {}
 
-async def broadcast(message: dict, sender: WebSocket):
+
+async def broadcast(message: dict, sender: WebSocket, roomid: str):
     disconnected = []
-    for conn in active_connections:
+    for conn in rooms[roomid]["active_connections"]:
         if conn is sender:
             continue
         try:
@@ -17,39 +17,45 @@ async def broadcast(message: dict, sender: WebSocket):
             disconnected.append(conn)
 
     for conn in disconnected:
-        if conn in active_connections:
-            active_connections.remove(conn)
+        if conn in rooms[roomid]["active_connections"]:
+            rooms[roomid]["active_connections"].remove(conn)
 
 
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
+@app.websocket("/ws/{roomid}")
+async def websocket_endpoint(websocket: WebSocket, roomid: str):
     await websocket.accept()
-    active_connections.append(websocket)
-    await websocket.send_json({"type": "init", "shapes": board_shapes})
+    if roomid in rooms:
+        rooms[roomid]["active_connections"].append(websocket)
+    else:
+        rooms[roomid] = {"active_connections" : [websocket], "board_shapes" : []}
+            
+    await websocket.send_json({"type": "init", "shapes": rooms[roomid]["board_shapes"]})
     try:
         while True:
             data = await websocket.receive_json()
             msg_type = data.get("type")
 
             if msg_type == "stroke_start":
-                board_shapes.append(data["shape"])
+                rooms[roomid]["board_shapes"].append(data["shape"])
             elif msg_type == "stroke_points":
                 stroke_id = data["id"]
                 points = data["points"]
-                for shape in reversed(board_shapes):
+                for shape in reversed(rooms[roomid]["board_shapes"]):
                     if shape["id"] == stroke_id:
                         shape["points"].extend(points)
                         break
 
             elif msg_type == "add_shape":
-                board_shapes.append(data["shape"])
+                rooms[roomid]["board_shapes"].append(data["shape"])
             elif msg_type == "clear":
-                board_shapes.clear()
+                rooms[roomid]["board_shapes"].clear()
 
             else:
                 continue
 
-            await broadcast(data, websocket)
+            await broadcast(data, websocket, roomid)
     except WebSocketDisconnect:
-        if websocket in active_connections:
-            active_connections.remove(websocket)
+        if websocket in rooms[roomid]["active_connections"]:
+            rooms[roomid]["active_connections"].remove(websocket)
+        if not rooms[roomid]["active_connections"]:
+            del rooms[roomid]
