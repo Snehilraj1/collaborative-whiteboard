@@ -15,7 +15,7 @@ async def broadcast(message: dict, sender: WebSocket, roomid: str):
             await conn.send_json(message)
         except Exception:
             disconnected.append(conn)
-
+ 
     for conn in disconnected:
         if conn in rooms[roomid]["active_connections"]:
             rooms[roomid]["active_connections"].remove(conn)
@@ -49,6 +49,12 @@ async def websocket_endpoint(websocket: WebSocket, roomid: str):
                 rooms[roomid]["board_shapes"].append(data["shape"])
             elif msg_type == "clear":
                 rooms[roomid]["board_shapes"].clear()
+            elif msg_type == "undo":
+                shapes = rooms[roomid]["board_shapes"]
+                for shape in shapes:
+                    if shape["id"] == data.get("removed_id"):
+                        shapes.remove(shape)
+                        break
 
             else:
                 continue

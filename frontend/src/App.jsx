@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useInsertionEffect } from 'react'
 import './App.css'
 
 function App() {
@@ -11,6 +11,7 @@ function App() {
   const [color, setColor] = useState("black");
   const [width, setWidth] = useState(5); 
   const [roomid, setRoomid] = useState(null);
+  const [userid, setUserid] = useState('');
   const [inputid, setInputid] = useState('');
   const pointsBufferRef = useRef([]); 
   const lastSendRef = useRef(0); 
@@ -53,7 +54,16 @@ function App() {
 
 
 
-
+  function handleUndo(){
+    for(let i = shapesRef.current.length-1; i>=0; i--){
+      if (shapesRef.current[i].userid === userid){
+        send({type: "undo", removed_id: shapesRef.current[i].id})
+        shapesRef.current.splice(i, 1); 
+        render();
+        break;
+      }
+    }
+  }
   function getPos(e) {
     const rect = canvasRef.current.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -61,7 +71,7 @@ function App() {
 
   function handlePointerDown(e){
     isDrawing.current = true; 
-    const stroke = { id: crypto.randomUUID(), color: color, width: width, points: [getPos(e)], tool: activeTool};
+    const stroke = { id: crypto.randomUUID(), color: color, width: width, points: [getPos(e)], tool: activeTool, userid: userid};
     shapesRef.current.push(stroke);
     activestrokesRef.current = stroke;
     lastSendRef.current = Date.now();
@@ -81,7 +91,7 @@ function App() {
       pointsBufferRef.current.push(pos)
 
       if (Date.now() - lastSendRef.current >= 30){
-        send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current });
+        send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current, userid: userid});
         pointsBufferRef.current = []; 
         lastSendRef.current = Date.now();
       }
@@ -96,10 +106,10 @@ function App() {
 
   function handlePointerUp(e){
     if (activestrokesRef.current?.tool === "line"){
-      send({ type: "add_shape", shape: activestrokesRef.current });
+      send({ type: "add_shape", shape: activestrokesRef.current, userid: userid });
     }
 
-    if (activestrokesRef.current?.tool === "pen" && pointsBufferRef.current.length > 0) send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current });
+    if (activestrokesRef.current?.tool === "pen" && pointsBufferRef.current.length > 0) send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current, userid: userid });
     pointsBufferRef.current = []; 
     isDrawing.current = false; 
     activestrokesRef.current = null; 
@@ -132,7 +142,7 @@ function App() {
     <>
     <canvas ref={canvasRef} width={500} height={500} className='canvas' onPointerDown={handlePointerDown}
      onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}></canvas>
-    <button onClick={() => { shapesRef.current = [];render(); send({type: "clear"}) }}>Clear</button>
+    <button onClick={() => { shapesRef.current = [];render(); send({type: "clear", userid: userid}) }}>Clear</button>
     <button onClick={() => setActiveTool("pen")}>Pen</button>
     <button onClick={() => setActiveTool("line")}>Straight Line</button>
     <input type="color" onChange={(e) => setColor(e.target.value)}/>
@@ -140,11 +150,20 @@ function App() {
       setWidth(e.target.value); 
     }}
      min={1} max={20} step={0.5}/>
-     <input type="text" value={inputid} onChange={(e) => setInputid(e.target.value)}/>
+
+    {!roomid ? (
+    <>
+    <input type="text" value={inputid} onChange={(e) => setInputid(e.target.value)}/>
     <button onClick={
-      () => {setRoomid(inputid)}
+      () => {setRoomid(inputid); setUserid(crypto.randomUUID())}
     }>Join/Host</button>
-    <button onClick={
+    </>
+    ): (
+      <>
+      <p>
+        RoomId: {roomid}
+      </p>
+      <button onClick={
       () => {
         setRoomid(null);
         setInputid("");
@@ -152,6 +171,9 @@ function App() {
         render();
       }
     }>Leave</button>
+    </>
+    )}
+    <button onClick={handleUndo}>Undo</button>
     </>
   )
 }
