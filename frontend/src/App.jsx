@@ -27,6 +27,12 @@ function App() {
     () => {
       if (!roomid) return; 
       const ws = wsRef.current = new WebSocket(`ws://localhost:8000/ws/${roomid}`);
+
+      ws.onerror = () => {
+        alert("Websocket error. You have to work offline.")
+        setRoomid(null);
+        setInputid("");
+      }
       
       ws.onmessage = (event) => {
         const msg = JSON.parse(event.data); 
