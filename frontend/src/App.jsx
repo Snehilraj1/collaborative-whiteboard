@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useInsertionEffect } from 'react'
 import './App.css'
+import { Presentation, Pen, Eraser, Trash2, Minus, Undo2 } from 'lucide-react'; 
 
 function App() {
   const canvasRef = useRef(null); 
@@ -151,30 +152,22 @@ function App() {
 
   return (
     <>
-    <canvas ref={canvasRef} width={500} height={500} className='canvas' onPointerDown={handlePointerDown}
-     onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} ></canvas>
-    <button onClick={() => { shapesRef.current = [];render(); send({type: "clear", userid: userid}) }}>Clear</button>
-    <button onClick={() => setActiveTool("pen")}>Pen</button>
-    <button onClick={() => setActiveTool("line")}>Straight Line</button>
-    <button onClick={() => setActiveTool("eraser")}>Eraser</button>
-    <input type="color" onChange={(e) => setColor(e.target.value)}/>
-    <input type="range" onChange={(e) => {
-      setWidth(e.target.value); 
-    }}
-     min={1} max={20} step={0.5}/>
-
-    {!roomid ? (
-    <>
-    <input type="text" value={inputid} onChange={(e) => setInputid(e.target.value)}/>
+    <header className='header'>
+      <h3 className='title'>
+        <Presentation />
+        <span>CollabBoard</span></h3>
+       {!roomid ? (
+    <div className='disconnectedmid'>
+    <input type="text" value={inputid} onChange={(e) => setInputid(e.target.value)} placeholder='Enter a room id to join/host'/>
     <button onClick={
       () => {setRoomid(inputid); setUserid(crypto.randomUUID())}
     }>Join/Host</button>
-    </>
+    </div>
     ): (
-      <>
-      <p>
+      <div className='connectedmid'>
+      <span>
         RoomId: {roomid}
-      </p>
+      </span>
       <button onClick={
       () => {
         setRoomid(null);
@@ -183,9 +176,36 @@ function App() {
         render();
       }
     }>Leave</button>
-    </>
+    </div>
     )}
-    <button onClick={handleUndo}>Undo</button>
+
+    <span>Status: {roomid ? "Connected" : "Disconnected"}</span>
+
+    </header>
+
+    <div className='main-content'>
+    <div id='canvas-wrapper'>
+    <canvas ref={canvasRef} width={1000} height={500} className='canvas' onPointerDown={handlePointerDown}
+     onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} ></canvas>
+    </div>
+
+    <div id='toolbox'>
+    <button className={activeTool === "pen" ? "active-button": null} onClick={() => setActiveTool("pen")}><Pen/>Pen</button>
+    <button className={activeTool === "line" ? "active-button": null} onClick={() => setActiveTool("line")}><Minus/>Straight Line</button>
+    <button className={activeTool === "eraser" ? "active-button": null} onClick={() => setActiveTool("eraser")}><Eraser /> Eraser</button>
+    <input type="color" value={"#00FFFF"} onChange={(e) => setColor(e.target.value)}/>
+    <input type="range" onChange={(e) => {
+      setWidth(e.target.value); 
+    }}
+     min={1} max={20} step={1}/>
+    <span id='width'>{width}px</span>
+
+   
+    <button id='undo' onClick={handleUndo}><Undo2 />Undo</button>
+    <button id='clear-button' onClick={() => { shapesRef.current = [];render(); send({type: "clear", userid: userid}) }}>
+      <Trash2 />Clear Canvas</button>
+    </div>
+    </div>
     </>
   )
 }
