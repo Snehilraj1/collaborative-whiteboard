@@ -51,7 +51,7 @@ async def websocket_endpoint(websocket: WebSocket, roomid: str):
                 rooms[roomid]["board_shapes"].clear()
             elif msg_type == "undo":
                 shapes = rooms[roomid]["board_shapes"]
-                for shape in shapes:
+                for shape in reversed(shapes):
                     if shape["id"] == data.get("removed_id"):
                         shapes.remove(shape)
                         break

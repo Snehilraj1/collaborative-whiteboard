@@ -46,6 +46,14 @@ function App() {
         else if (msg.type === "clear"){
           shapesRef.current = []; 
         }
+        else if (msg.type === "undo"){
+            for(let i = shapesRef.current.length-1; i>=0; i--){
+              if (shapesRef.current[i].id === msg.removed_id){
+                shapesRef.current.splice(i, 1); 
+                break;
+            }
+            }
+        }
         render();
       }
       return () => {ws.close();}
@@ -76,7 +84,7 @@ function App() {
     activestrokesRef.current = stroke;
     lastSendRef.current = Date.now();
 
-    if (activeTool === "pen"){
+    if (activeTool === "pen" || activeTool ==="eraser"){
       send({type: "stroke_start", shape: stroke})
     }
   }
@@ -85,7 +93,7 @@ function App() {
     if (!isDrawing.current || !activestrokesRef.current) return; 
     const tool = activestrokesRef.current.tool
 
-    if ( tool === "pen"){
+    if ( tool === "pen" || tool === "eraser"){
       const pos = getPos(e);
       activestrokesRef.current.points.push(pos)
       pointsBufferRef.current.push(pos)
@@ -109,11 +117,12 @@ function App() {
       send({ type: "add_shape", shape: activestrokesRef.current, userid: userid });
     }
 
-    if (activestrokesRef.current?.tool === "pen" && pointsBufferRef.current.length > 0) send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current, userid: userid });
+    if ((activestrokesRef.current?.tool === "pen" || activestrokesRef.current?.tool === "eraser") && pointsBufferRef.current.length > 0) send({ type: "stroke_points", id: activestrokesRef.current.id, points: pointsBufferRef.current, userid: userid });
     pointsBufferRef.current = []; 
     isDrawing.current = false; 
     activestrokesRef.current = null; 
   }
+
 
   function render(){
     const canvas = canvasRef.current; 
@@ -121,7 +130,9 @@ function App() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     for (const stroke of shapesRef.current){
-      if (stroke.points.length < 2) continue; 
+      if (stroke.points.length < 2) continue;
+
+      ctx.globalCompositeOperation = stroke.tool === "eraser" ? "destination-out" : "source-over";
       ctx.beginPath();
       ctx.strokeStyle = stroke.color;
       ctx.lineWidth = stroke.width; 
@@ -141,10 +152,11 @@ function App() {
   return (
     <>
     <canvas ref={canvasRef} width={500} height={500} className='canvas' onPointerDown={handlePointerDown}
-     onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}></canvas>
+     onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} ></canvas>
     <button onClick={() => { shapesRef.current = [];render(); send({type: "clear", userid: userid}) }}>Clear</button>
     <button onClick={() => setActiveTool("pen")}>Pen</button>
     <button onClick={() => setActiveTool("line")}>Straight Line</button>
+    <button onClick={() => setActiveTool("eraser")}>Eraser</button>
     <input type="color" onChange={(e) => setColor(e.target.value)}/>
     <input type="range" onChange={(e) => {
       setWidth(e.target.value); 
