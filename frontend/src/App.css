@@ -15,10 +15,12 @@
 
 }
 
-.disconnectedmid {
+.disconnectedmid, .connectedmid {
   display: flex;
+  align-items: center;
   gap: 10px;
 }
+
 
 body {
   display: flex;
@@ -190,4 +192,8 @@ input[type="text"]:focus {
   color: #15803d;
   background-color: #dcfce7;
 
+}
+
+#leave {
+    border: 1px solid #d1d5db;
 }

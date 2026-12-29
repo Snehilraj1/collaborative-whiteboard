@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useInsertionEffect } from 'react'
 import './App.css'
-import { Presentation, Pen, Eraser, Trash2, Minus, Undo2 } from 'lucide-react'; 
+import { Presentation, Pen, Eraser, Trash2, Minus, Undo2, Copy  } from 'lucide-react'; 
 
 function App() {
   const canvasRef = useRef(null); 
@@ -172,7 +172,8 @@ function App() {
       <span>
         RoomId: {roomid}
       </span>
-      <button onClick={
+      <button onClick={() => navigator.clipboard.writeText(roomid)}><Copy  width={15}/></button>
+      <button id='leave' onClick={
       () => {
         setRoomid(null);
         setInputid("");
