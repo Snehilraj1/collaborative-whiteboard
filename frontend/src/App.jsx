@@ -9,7 +9,7 @@ function App() {
   const isDrawing = useRef(false);
   const wsRef = useRef(null); 
   const [activeTool, setActiveTool] = useState("pen");
-  const [color, setColor] = useState("black");
+  const [color, setColor] = useState("cyan");
   const [width, setWidth] = useState(5); 
   const [roomid, setRoomid] = useState(null);
   const [userid, setUserid] = useState('');
@@ -79,6 +79,7 @@ function App() {
   }
 
   function handlePointerDown(e){
+    e.currentTarget.setPointerCapture(e.pointerId);
     isDrawing.current = true; 
     const stroke = { id: crypto.randomUUID(), color: color, width: width, points: [getPos(e)], tool: activeTool, userid: userid};
     shapesRef.current.push(stroke);
@@ -114,6 +115,9 @@ function App() {
   }
 
   function handlePointerUp(e){
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+    e.currentTarget.releasePointerCapture(e.pointerId);
+  }
     if (activestrokesRef.current?.tool === "line"){
       send({ type: "add_shape", shape: activestrokesRef.current, userid: userid });
     }
@@ -159,7 +163,7 @@ function App() {
        {!roomid ? (
     <div className='disconnectedmid'>
     <input type="text" value={inputid} onChange={(e) => setInputid(e.target.value)} placeholder='Enter a room id to join/host'/>
-    <button onClick={
+    <button id='join' onClick={
       () => {setRoomid(inputid); setUserid(crypto.randomUUID())}
     }>Join/Host</button>
     </div>
@@ -179,21 +183,21 @@ function App() {
     </div>
     )}
 
-    <span>Status: {roomid ? "Connected" : "Disconnected"}</span>
+    <span className={roomid ? "connected" : "disconnected"}><span className={`circle ${roomid ? "connected" : "disconnected"}`}></span>{roomid ? "Connected" : "Disconnected"}</span>
 
     </header>
 
     <div className='main-content'>
     <div id='canvas-wrapper'>
     <canvas ref={canvasRef} width={1000} height={500} className='canvas' onPointerDown={handlePointerDown}
-     onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} ></canvas>
+     onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} ></canvas>
     </div>
 
     <div id='toolbox'>
     <button className={activeTool === "pen" ? "active-button": null} onClick={() => setActiveTool("pen")}><Pen/>Pen</button>
     <button className={activeTool === "line" ? "active-button": null} onClick={() => setActiveTool("line")}><Minus/>Straight Line</button>
     <button className={activeTool === "eraser" ? "active-button": null} onClick={() => setActiveTool("eraser")}><Eraser /> Eraser</button>
-    <input type="color" value={"#00FFFF"} onChange={(e) => setColor(e.target.value)}/>
+    <input type="color" value={color} onChange={(e) => setColor(e.target.value)}/>
     <input type="range" onChange={(e) => {
       setWidth(e.target.value); 
     }}

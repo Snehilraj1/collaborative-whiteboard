@@ -121,4 +121,73 @@ input[type="color"]::-moz-color-swatch {
   justify-content: center;
   align-items: center;
   width: 30px;
+  font-weight: 700;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 16px;
+  color: #0f172a;
+
+  background-color: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input[type="text"]::placeholder {
+  color: #94a3b8;
+}
+
+input[type="text"]:hover {
+  border-color: #94a3b8;
+}
+
+input[type="text"]:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+#join {
+  color: white;
+  background-color: #0000ff;
+  padding: 10px;
+}
+
+#join:hover{
+  background-color: #0000CC;
+}
+
+.circle {
+  display: inline-block;
+  height: 2px;
+  width: 2px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.circle.connected {
+  background-color: #16a34a;
+}
+.circle.disconnected {
+  background-color: #6b7280;
+}
+
+.disconnected, .connected {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #374151;
+  background-color: #f3f4f6;
+  padding: 5px;
+  border-radius: 10px;
+}
+
+.connected {
+  color: #15803d;
+  background-color: #dcfce7;
+
 }
